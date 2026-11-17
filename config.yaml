@@ -1,0 +1,15 @@
+seed: 42
+data:
+  raw_path: data/raw/dataset.csv      # TODO: ajustar
+  target: target                      # TODO: nome da coluna alvo
+  time_col: null                      # TODO: se houver ordem temporal, usar split temporal
+split:
+  strategy: stratified                # stratified | temporal | group
+  test_size: 0.20
+  val_size: 0.20
+cv:
+  n_splits: 5
+  n_iter_search: 30                   # Random Search
+costs:                                # matriz de perdas (justificar no relatório)
+  c_fp: 1.0
+  c_fn: 5.0                           # TODO: calibrar com o contexto do problema

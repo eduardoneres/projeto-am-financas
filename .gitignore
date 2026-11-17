@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.ruff_cache/
+.pytest_cache/
+.DS_Store
+# dados brutos (documentar a fonte em data/README.md; não versionar bases grandes)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+# artefatos de LaTeX
+relatorio/*.aux
+relatorio/*.log
+relatorio/*.out
+relatorio/*.toc
+relatorio/*.bbl
+relatorio/*.blg

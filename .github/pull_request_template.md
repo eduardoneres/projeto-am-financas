@@ -1,0 +1,3 @@
+- [ ] Rodei `uv run ruff check .` e `uv run pytest`
+- [ ] Seeds fixadas / resultados reprodutíveis
+- [ ] Nenhum dado de teste usado em seleção de modelo

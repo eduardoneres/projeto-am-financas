@@ -1,7 +1,7 @@
 seed: 42
 data:
-  raw_path: data/raw/dataset.csv      # TODO: ajustar
-  target: target                      # TODO: nome da coluna alvo
+  raw_path: data/raw/default_credit_card.csv     
+  target: default_payment_next_month                      # nome da coluna alvo
   time_col: null                      # TODO: se houver ordem temporal, usar split temporal
 split:
   strategy: stratified                # stratified | temporal | group

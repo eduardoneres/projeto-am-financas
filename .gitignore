@@ -7,6 +7,8 @@ __pycache__/
 .DS_Store
 # dados brutos (documentar a fonte em data/README.md; não versionar bases grandes)
 data/raw/*
+!data/raw/.gitkeep
+!data/raw/UCI_Credit_Card.csv
 data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep

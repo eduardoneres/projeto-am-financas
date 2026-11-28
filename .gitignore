@@ -20,4 +20,4 @@ relatorio/*.toc
 relatorio/*.bbl
 relatorio/*.blg
 
-.ipynb
+*.ipynb

@@ -10,7 +10,6 @@ data/raw/*
 !data/raw/.gitkeep
 !data/raw/UCI_Credit_Card.csv
 data/processed/*
-!data/raw/.gitkeep
 !data/processed/.gitkeep
 # artefatos de LaTeX
 relatorio/*.aux
@@ -20,4 +19,6 @@ relatorio/*.toc
 relatorio/*.bbl
 relatorio/*.blg
 
+# notebooks: versionar apenas a pasta notebooks/ (gate de sanidade)
 *.ipynb
+!notebooks/*.ipynb

@@ -9,7 +9,8 @@
 ```
 config.yaml          # seed, split, custos (c_FP, c_FN), caminhos
 src/main.py          # pipeline principal
-src/projeto/         # data, models, evaluation
+src/run_eda.py       # EDA + gate de sanidade 
+src/projeto/         # data, eda, models, evaluation
 notebooks/           # exploração e gate de sanidade
 reports/             # figuras e tabelas geradas pelo pipeline
 relatorio/           # fonte e PDF do relatório
@@ -28,7 +29,10 @@ uv sync
 # 3. Executar o pipeline principal
 uv run python src/main.py
 
-# 4. (Opcional) Notebooks
+# 4.  Rodar a EDA e o gate de sanidade
+uv run python src/run_eda.py
+
+# 5. (Opcional) Notebooks
 uv run --with jupyter jupyter lab
 ```
 
@@ -37,7 +41,7 @@ Todas as seeds vêm de `config.yaml` (`seed: 42`).
 
 ## Checklist do trabalho
 
-- [ ] Gate de sanidade: N ≥ 1000, d ≥ 8, baseline linear ≤ 0,92
+- [x] Gate de sanidade: N ≥ 1000, d ≥ 8, baseline linear ≤ 0,92
 - [ ] Hipóteses registradas em `docs/hipoteses.md` antes dos ensembles
 - [ ] Split sem vazamento (pré-processamento dentro do `Pipeline`)
 - [ ] ≥ 3 famílias de modelos + Bagging/RF + Boosting

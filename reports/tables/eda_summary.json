@@ -1,0 +1,170 @@
+{
+  "N": 30000,
+  "d": 23,
+  "target": "default.payment.next.month",
+  "target_counts": {
+    "0": 23364,
+    "1": 6636
+  },
+  "missing_total": 0,
+  "duplicados": 0,
+  "gate_passed": true,
+  "gate_metrics": {
+    "accuracy": 0.8109999999999999,
+    "f1_weighted": 0.7720371317595174,
+    "roc_auc": 0.7226509054903353,
+    "max_metric": 0.8109999999999999,
+    "metric_name": "Acurácia"
+  },
+  "top_univariate_auc": [
+    {
+      "label": "PAY_0",
+      "auc_abs": 0.6963288894761769,
+      "direction": "positiva"
+    },
+    {
+      "label": "PAY_2",
+      "auc_abs": 0.6387309646870756,
+      "direction": "positiva"
+    },
+    {
+      "label": "PAY_3",
+      "auc_abs": 0.6265310192771452,
+      "direction": "positiva"
+    },
+    {
+      "label": "LIMIT_BAL",
+      "auc_abs": 0.6249665530125972,
+      "direction": "negativa"
+    },
+    {
+      "label": "PAY_AMT1",
+      "auc_abs": 0.6125643760454647,
+      "direction": "negativa"
+    },
+    {
+      "label": "PAY_4",
+      "auc_abs": 0.6105071982144792,
+      "direction": "positiva"
+    },
+    {
+      "label": "PAY_AMT2",
+      "auc_abs": 0.6064251788204575,
+      "direction": "negativa"
+    },
+    {
+      "label": "PAY_5",
+      "auc_abs": 0.5995659577099659,
+      "direction": "positiva"
+    },
+    {
+      "label": "PAY_AMT3",
+      "auc_abs": 0.5965939949203576,
+      "direction": "negativa"
+    },
+    {
+      "label": "PAY_6",
+      "auc_abs": 0.5903010615826576,
+      "direction": "positiva"
+    }
+  ],
+  "top_vif": [
+    {
+      "variable": "BILL_AMT2",
+      "vif": 27.60203958069497
+    },
+    {
+      "variable": "BILL_AMT3",
+      "vif": 24.96468891079772
+    },
+    {
+      "variable": "BILL_AMT5",
+      "vif": 22.67159583323714
+    },
+    {
+      "variable": "BILL_AMT4",
+      "vif": 20.692470814846708
+    },
+    {
+      "variable": "BILL_AMT6",
+      "vif": 14.069022927765882
+    },
+    {
+      "variable": "BILL_AMT1",
+      "vif": 13.835593369925542
+    },
+    {
+      "variable": "PAY_5",
+      "vif": 4.722638937068097
+    },
+    {
+      "variable": "PAY_4",
+      "vif": 4.293719388519017
+    },
+    {
+      "variable": "PAY_3",
+      "vif": 3.614026206505187
+    },
+    {
+      "variable": "PAY_6",
+      "vif": 3.1956937120877402
+    }
+  ],
+  "top_correlations": [
+    {
+      "a": "BILL_AMT1",
+      "b": "BILL_AMT2",
+      "rho": 0.9510639009756819
+    },
+    {
+      "a": "BILL_AMT5",
+      "b": "BILL_AMT6",
+      "rho": 0.9430939620913659
+    },
+    {
+      "a": "BILL_AMT4",
+      "b": "BILL_AMT5",
+      "rho": 0.9406560486169394
+    },
+    {
+      "a": "BILL_AMT2",
+      "b": "BILL_AMT3",
+      "rho": 0.939188609257291
+    },
+    {
+      "a": "BILL_AMT3",
+      "b": "BILL_AMT4",
+      "rho": 0.9333722478576865
+    },
+    {
+      "a": "BILL_AMT1",
+      "b": "BILL_AMT3",
+      "rho": 0.901128322277368
+    },
+    {
+      "a": "BILL_AMT4",
+      "b": "BILL_AMT6",
+      "rho": 0.8988313936457519
+    },
+    {
+      "a": "BILL_AMT3",
+      "b": "BILL_AMT5",
+      "rho": 0.8954112052367389
+    },
+    {
+      "a": "BILL_AMT2",
+      "b": "BILL_AMT4",
+      "rho": 0.8903882032267576
+    },
+    {
+      "a": "BILL_AMT2",
+      "b": "BILL_AMT5",
+      "rho": 0.8618759986296296
+    }
+  ],
+  "split_sizes": {
+    "train": 18000,
+    "val": 6000,
+    "test": 6000
+  }
+}

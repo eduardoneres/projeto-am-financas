@@ -1,0 +1,13 @@
+{
+  "dataset": "Default of Credit Card Clients (UCI 350)",
+  "task_type": "classification",
+  "passed": true,
+  "N": 30000,
+  "d": 23,
+  "failures": [],
+  "accuracy": 0.8109999999999999,
+  "f1_weighted": 0.7720371317595174,
+  "roc_auc": 0.7226509054903353,
+  "max_metric": 0.8109999999999999,
+  "metric_name": "Acurácia"
+}

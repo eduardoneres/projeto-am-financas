@@ -1,0 +1,685 @@
+% =====================================================================
+% Relatório Técnico -- Projeto Final de Aprendizado de Máquina Supervisionado
+% Como usar no Overleaf:
+%   1) envie a pasta relatorio/ inteira (main.tex + tables/ + figures/)
+%   2) compile com pdfLaTeX; procure por [TODO: ...] em vermelho
+%   3) ao rodar `uv run python src/main.py` e `uv run python src/export_latex.py`,
+%      as tabelas e figuras em tables/ e figures/ são preenchidas sozinhas
+% Tudo que está em vermelho precisa ser revisto/escrito PELO GRUPO.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\IfFileExists{lmodern.sty}{\usepackage{lmodern}}{}
+\usepackage[brazil]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx,booktabs,array,float}
+\usepackage{xcolor}
+\usepackage{caption,subcaption}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\sloppy
+
+% ---------- marcadores de pendência ----------
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+% ---------- números gerados automaticamente (src/export_latex.py) ----------
+\IfFileExists{tables/numeros.tex}{\input{tables/numeros.tex}}{}
+\providecommand{\Nobs}{\TODO{N}}
+\providecommand{\Dattr}{\TODO{d}}
+\providecommand{\PropPos}{\TODO{\% de inadimplentes}}
+
+% tabela automática: usa o arquivo gerado, ou a tabela-esqueleto se ele não existir
+\newcommand{\autotable}[2]{\IfFileExists{tables/#1.tex}{\input{tables/#1.tex}}{#2}}
+% figura automática: usa o PNG gerado, ou uma caixa-esqueleto
+\newcommand{\figauto}[2]{%
+  \IfFileExists{figures/#1.png}{\includegraphics[width=#2]{figures/#1.png}}%
+  {\fbox{\parbox[c][3.2cm][c]{\dimexpr#2-2\fboxsep-2\fboxrule\relax}{\centering\scriptsize\TODO{figura \texttt{\detokenize{#1}.png}}}}}}
+
+% ---------- notação ----------
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\X}{\mathbf{X}}
+\newcommand{\y}{\mathbf{y}}
+\newcommand{\bb}{\bm{\beta}}
+\newcommand{\sig}{\sigma}
+\newcommand{\cFP}{c_{\mathrm{FP}}}
+\newcommand{\cFN}{c_{\mathrm{FN}}}
+
+\title{\textbf{Risco de inadimplência de cartão de crédito:\\
+premissas, ensembles e decisão pelo Risco de Bayes}\\[4pt]
+\large Projeto Final -- Aprendizado de Máquina Supervisionado (MC886)}
+\author{%
+\begin{tabular}{ll}
+\TODO{Nome do integrante 1} & RA \TODO{RA 1}\\
+\TODO{Nome do integrante 2} & RA \TODO{RA 2}\\
+\TODO{Nome do integrante 3 (se houver)} & RA \TODO{RA 3}
+\end{tabular}\\[6pt]
+Instituto de Computa\c{c}\~ao -- UNICAMP\\
+Prof.\ Marcos M.\ Raimundo}
+\date{30 de novembro de 2026\\[2pt]
+{\small Reposit\'orio: \TODO{URL do GitHub}}}
+
+\begin{document}
+\maketitle
+
+% =====================================================================
+\section{Contextualização do Problema, Checagem e Sanidade dos Dados}
+% =====================================================================
+
+\subsection{Contexto e formulação do problema}
+
+Instituições financeiras concedem crédito rotativo (cartão) sem saber, no momento da
+decisão, se o cliente honrará o pagamento. Errar em um sentido gera perda do valor
+emprestado; errar no outro, perda de um bom cliente. Este trabalho modela, com
+aprendizado supervisionado, a \textbf{probabilidade de inadimplência no mês seguinte}
+de clientes de cartão de crédito e usa essa probabilidade para tomar uma decisão de
+aprovação/restrição sob custos assimétricos.
+
+\textbf{Notação.} Dispomos de $N$ clientes e $d$ atributos. Seja
+$\X\in\mathbb{R}^{N\times d}$ a matriz de atributos, com linhas $\mathbf{x}_i\in\mathbb{R}^{d}$, e
+$\y\in\{0,1\}^N$ o vetor-alvo, em que $y_i=1$ indica inadimplência no mês seguinte. O
+objeto de estimação é a probabilidade condicional
+\[
+  p(\mathbf{x}) \;=\; \Prob(Y=1\mid \mathbf{X}=\mathbf{x}).
+\]
+
+\textbf{Função objetivo e custo do erro.} Dada uma estimativa $\hat p(\mathbf{x})$, a
+decisão é $\delta(\mathbf{x})\in\{0,1\}$ ($1$ = prever inadimplência/negar crédito).
+Com custos $\cFP$ (negar crédito a quem pagaria) e $\cFN$ (conceder crédito a quem
+não paga), o risco esperado é
+\[
+  R(\delta)=\E\big[\cFP\,\mathbb{1}\{\delta=1,Y=0\}+\cFN\,\mathbb{1}\{\delta=0,Y=1\}\big].
+\]
+Adotamos $\cFP=1$ (recusar um bom pagador: perda de receita) e $\cFN=5$ (conceder crédito a um
+mau pagador: perda do principal). \TODO{justificar a razão $\cFN/\cFP=5$ com a hipótese de negócio do grupo e discutir a sensibilidade a ela}.
+O objetivo prático é (i) estimar $p(\mathbf{x})$ com boa discriminação e calibração e
+(ii) escolher o limiar que minimiza $R(\delta)$ (Seção~\ref{sec:bayes}).
+
+\subsection{Descrição dos dados}
+
+Usamos a base \emph{Default of Credit Card Clients} (UCI Machine Learning Repository),
+originária de um banco de Taiwan e descrita por \cite{yeh2009}.
+\TODO{confirmar na página da base: período, licença/URL e data do download.}
+Após remover o identificador, restam \Dattr{} atributos e \Nobs{} clientes, dos quais
+\PropPos{} são inadimplentes. A Tabela~\ref{tab:vars} resume as variáveis.
+
+\begin{table}[H]
+\centering\small
+\caption{Variáveis da base (\TODO{conferir com a documentação da UCI}).}\label{tab:vars}
+\begin{tabular}{@{}p{5.2cm}p{2.6cm}p{7.6cm}@{}}
+\toprule
+Variável & Tipo & Descrição\\ \midrule
+\texttt{LIMIT\_BAL} & contínua & limite de crédito (NT\$)\\
+\texttt{SEX} & binária & 1 = masculino, 2 = feminino\\
+\texttt{EDUCATION} & categórica & 1 = pós, 2 = universidade, 3 = ensino médio, 4 = outros\\
+\texttt{MARRIAGE} & categórica & 1 = casado, 2 = solteiro, 3 = outros\\
+\texttt{AGE} & contínua & idade (anos)\\
+\texttt{PAY\_0}, \texttt{PAY\_2}--\texttt{PAY\_6} & ordinal & situação de pagamento nos seis meses anteriores (de $-2$ a $9$; valores positivos = meses de atraso)\\
+\texttt{BILL\_AMT1--6} & contínua & valor da fatura em cada mês (NT\$)\\
+\texttt{PAY\_AMT1--6} & contínua & valor pago em cada mês (NT\$)\\
+\texttt{default.payment.next.month} & binária (alvo) & 1 = inadimplente no mês seguinte\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Checagens de sanidade}
+
+\begin{itemize}
+  \item \textbf{Volume e dimensionalidade:} $N=$ \Nobs{} $\ge 1000$ e $d=$ \Dattr{} $\ge 8$.
+  \item \textbf{Valores faltantes:} \TODO{informar: a base não apresenta \texttt{NaN}? confirmar}. O imputador (mediana/moda) permanece no \emph{pipeline} apenas como salvaguarda e é ajustado somente no treino.
+  \item \textbf{Códigos fora da legenda:} níveis raros ou indocumentados de \texttt{EDUCATION} ($\{0,4,5,6\}$, $n=285$) e de \texttt{MARRIAGE} ($0$, $n=30$) foram agrupados em ``outros''. A regra é fixa, definida na EDA e aplicada linha a linha, sem estatística aprendida; portanto não gera vazamento.
+  \item \textbf{Duplicatas e inconsistências:} Há 35 linhas idênticas exceto pelo identificador (0,12\%); foram mantidas, pois podem ser clientes distintos com o mesmo perfil \TODO{confirmar}. \TODO{reportar valores impossíveis, se houver}.
+  \item \textbf{Outliers:} marcados por IQR e \emph{mantidos}: valores extremos de fatura e limite carregam informação de risco (\TODO{citar a taxa do alvo entre outliers vs.\ demais, do notebook}); árvores são robustas a eles e a regressão logística usa atributos padronizados.
+  \item \textbf{Variável-alvo:} proporção de inadimplentes de \PropPos{}; as classes são desbalanceadas, o que condiciona a escolha da métrica (Seção~\ref{sec:metrica}). A proporção é preservada em treino, validação e teste (estratificação).
+  \item \textbf{Escalas e colinearidade:} os atributos têm amplitudes muito diferentes (NT\$ versus idade versus códigos de atraso) e as faturas mensais são fortemente correlacionadas entre si (Figura~\ref{fig:corr}); \TODO{reportar os pares com $|\rho|>0{,}8$ e os VIFs do notebook de EDA}. Ambas as características afetam modelos lineares regularizados e SVM, mas não árvores.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\figauto{eda_correlacao}{0.55\textwidth}
+\caption{Correlação de Spearman entre atributos numéricos (treino).}\label{fig:corr}
+\end{figure}
+
+\textbf{Gate de sanidade.} Executamos a função oficial \texttt{check\_dataset\_gate}
+(notebook de apoio da disciplina) sobre a base. O laudo obtido foi:
+
+\begin{verbatim}
+[TODO: cole aqui, sem alterar, o "RELATORIO DE AUDITORIA - GATE DE SANIDADE"
+ impresso pelo notebook 00_gate_professor.ipynb]
+\end{verbatim}
+
+\subsection{Métrica de avaliação e linha de base}\label{sec:metrica}
+
+Como apenas \PropPos{} dos clientes são inadimplentes, a acurácia é enganosa: um
+classificador que sempre prevê ``adimplente'' já acerta $\approx\!1-$\PropPos{}.
+Adotamos como métricas principais a \textbf{ROC-AUC} e a \textbf{PR-AUC}
+(independentes de limiar; a segunda é sensível à classe rara) e reportamos o
+\textbf{F1} com limiar 0,5 como referência. A \textbf{decisão final} é avaliada pelo
+\emph{custo esperado} sob a matriz de perdas (Seção~\ref{sec:bayes}). A incerteza do
+AUC no teste é estimada por \emph{bootstrap}.
+
+\textbf{Baselines.} (i) \emph{Majoritário}: prevê a probabilidade a priori da classe
+(AUC $=0{,}5$ por construção); (ii) \emph{Regressão logística} sem ajuste de
+hiperparâmetros, avaliada na validação (Tabela~\ref{tab:base}).
+\TODO{comentar os números e confirmar que o baseline linear não excede 0,92 em acurácia, F1 e ROC-AUC.}
+
+\begin{table}[H]
+\centering\small
+\caption{Baselines na partição de validação. Valores do notebook de EDA (\TODO{conferir}).}\label{tab:base}
+\begin{tabular}{lrrrr}
+\toprule
+Modelo & Acurácia & F1 & ROC-AUC & PR-AUC\\ \midrule
+Majoritário & 0{,}779 & 0{,}000 & 0{,}500 & 0{,}221\\
+Logística (padrão) & 0{,}812 & 0{,}37 & 0{,}724 & 0{,}498\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Formalismo Teórico e Premissas dos Modelos}
+% =====================================================================
+
+Consideramos três famílias (linear, árvore e margem máxima) e ensembles de árvores (Bagging, Random Forest, XGBoost e LightGBM; Seção~\ref{sec:ens}). Para cada uma
+explicitamos a premissa probabilística e discutimos sua adequação aos dados
+(referências teóricas: \cite{prml,dlfc,esl}).
+
+\subsection{Regressão logística com regularização (GLM)}
+
+\textbf{Premissa.} $Y\mid\mathbf{x}\sim\mathrm{Bernoulli}\big(\sigma(\beta_0+\bb^{\top}\mathbf{x})\big)$,
+com $\sigma(z)=1/(1+e^{-z})$; isto é, o \emph{log-odds é linear e aditivo} nos atributos:
+$\log\frac{p(\mathbf{x})}{1-p(\mathbf{x})}=\beta_0+\bb^{\top}\mathbf{x}$.
+A log-verossimilhança é
+\[
+  \ell(\bb)=\sum_{i=1}^{N}\Big[y_i\log p_i+(1-y_i)\log(1-p_i)\Big],\qquad p_i=\sigma(\beta_0+\bb^{\top}\mathbf{x}_i),
+\]
+e a perda de entropia cruzada é $-\ell(\bb)/N$: minimizá-la equivale à estimação por
+máxima verossimilhança.
+
+\textbf{Regularização como priori (MAP).} A estimativa MAP maximiza
+$\ell(\bb)+\log\pi(\bb)$. Uma priori Gaussiana $\beta_j\sim\mathcal{N}(0,\tau^2)$ produz a
+penalidade $\frac{1}{2\tau^2}\lVert\bb\rVert_2^2$ (\emph{Ridge}, $L_2$), que encolhe os
+coeficientes; uma priori de Laplace $\pi(\beta_j)\propto e^{-|\beta_j|/b}$ produz
+$\frac{1}{b}\lVert\bb\rVert_1$ (\emph{Lasso}, $L_1$), cuja geometria (vértices do
+losango $\ell_1$) induz coeficientes exatamente nulos.
+
+\textbf{Adequação.} \TODO{discutir com evidência da EDA: (i) os log-odds por decil de
+\texttt{PAY\_0}, \texttt{LIMIT\_BAL} etc.\ são aproximadamente retos (Figura~\ref{fig:logit})
+ou há patamares/curvas? (ii) há interações plausíveis (atraso $\times$ valor da fatura)?
+(iii) a colinearidade entre \texttt{BILL\_AMT1--6} favorece $L_1$ ou $L_2$?}
+
+\begin{figure}[H]
+\centering
+\figauto{eda_logit_por_decil}{0.95\textwidth}
+\caption{Log-odds observado por decil dos atributos mais informativos (treino). Retas sustentam a premissa linear; patamares e curvas indicam não-linearidade.}\label{fig:logit}
+\end{figure}
+
+\subsection{Árvore de decisão (CART)}
+
+\textbf{Premissa.} $p(\mathbf{x})$ é \emph{constante por partes} sobre uma partição em
+retângulos $\{R_t\}$ obtida por cortes ortogonais gulosos:
+$\hat p(\mathbf{x})=\sum_t \hat p_t\,\mathbb{1}\{\mathbf{x}\in R_t\}$, com $\hat p_t$ a
+proporção de positivos em $R_t$. Em cada nó escolhe-se o corte que maximiza a redução
+de impureza,
+\[
+  \Delta I=I(t)-\tfrac{N_L}{N_t}I(t_L)-\tfrac{N_R}{N_t}I(t_R),\qquad
+  I_{\text{Gini}}=\sum_k \hat p_{k}(1-\hat p_{k}),\quad
+  I_{\text{Entr}}=-\sum_k \hat p_{k}\log\hat p_{k}.
+\]
+Como $N_tI_{\text{Entr}}(t)$ é a log-verossimilhança negativa multinomial avaliada no
+estimador de máxima verossimilhança $\hat p_k$, cada corte maximiza o ganho da
+verossimilhança de perfil. Árvores profundas têm baixo viés e \emph{alta variância}.
+
+\textbf{Adequação.} \TODO{há quebras de patamar (p.ex., a taxa de inadimplência salta
+quando \texttt{PAY\_0} passa de 1 para 2)? há interações de ordem maior? a lacuna
+treino--validação da CART sem poda (Seção~\ref{sec:base}) indica variância?}
+
+\subsection{SVM com \emph{kernel} RBF (margem máxima)}
+
+\textbf{Premissa.} Com $y\in\{-1,+1\}$, o SVM busca o hiperplano de margem máxima, num espaço
+de atributos induzido pelo \emph{kernel} $K(\mathbf{x},\mathbf{x}')=\exp(-\gamma\lVert\mathbf{x}-\mathbf{x}'\rVert^2)$:
+\[
+  \min_{\mathbf{w},b}\ \tfrac12\lVert\mathbf{w}\rVert^2+C\sum_{i=1}^N\max\{0,\,1-y_i(\mathbf{w}^{\top}\phi(\mathbf{x}_i)+b)\},
+\]
+com perda \emph{hinge}, que \textbf{não} corresponde a uma verossimilhança: o modelo
+não define $\Prob(Y\mid\mathbf{x})$ e produz apenas escores. Na forma dual, a solução depende
+só dos vetores de suporte e do \emph{kernel}; $C$ controla a regularização e $\gamma$ a
+flexibilidade da fronteira. Para obter probabilidades é preciso calibração posterior
+(\emph{Platt scaling}~\cite{platt1999}, Seção~\ref{sec:bayes}). É sensível à escala dos
+atributos (por isso padronizamos) e custoso para $N$ grande.
+
+\textbf{Adequação.} \TODO{a fronteira não linear do kernel RBF é adequada aos patamares de \texttt{PAY\_*}? o custo computacional (Tabela de custos) compensa?}
+
+\subsection{Registro prévio de hipótese e critério de falseamento}
+\label{sec:hip}
+
+O registro abaixo foi \textbf{feito e versionado antes dos experimentos de ensemble}
+(\emph{commit} \TODO{hash e data do commit de \texttt{docs/hipoteses.md}}).
+
+\begin{enumerate}[label=\textbf{H\arabic*.}]
+  \item \textbf{Decomposição de erro.} O problema é dominado por \emph{viés de aproximação} no
+  baseline linear e por \emph{variância} na CART individual. A EDA mostra patamares e efeitos ordinais
+  (\texttt{PAY\_0}, \texttt{LIMIT\_BAL}), colinearidade entre as faturas e classes muito sobrepostas
+  (AUCs univariadas entre $\approx\!0{,}59$ e $0{,}70$), logo há erro irredutível relevante.
+  A CART sem poda memoriza o treino (AUC de treino $=1{,}000$ contra $0{,}612$ na validação).
+  \item \textbf{Previsão observável} (validação, ROC-AUC): Boosting vs.\ logística tunada, ganho de
+  $0{,}03$--$0{,}06$; Boosting vs.\ Random Forest, $0{,}01$--$0{,}03$; Random Forest vs.\ CART, $0{,}03$--$0{,}06$.
+  \item \textbf{Critério de falseamento.} A hipótese é refutada se: (1) o RF superar o boosting em mais
+  de $0{,}01$; (2) nenhum ensemble superar a logística em mais de $0{,}01$; (3) o boosting atingir o pico
+  com poucas árvores e degradar enquanto o RF continua melhorando; (4) a lacuna treino--validação do RF
+  não for menor que a da CART; (5) o ganho desaparecer após calibração e limiar de Bayes.
+  \item \textbf{Modelo mais adequado a priori.} Gradient Boosting (XGBoost/LightGBM), por aproximar
+  não linearidades e interações e lidar bem com escalas mistas e colinearidade; concorrentes: Random
+  Forest, logística regularizada (referência interpretável) e SVM RBF.
+\end{enumerate}
+\TODO{revisar o texto acima para refletir exatamente o \texttt{docs/hipoteses.md} commitado.}
+
+% =====================================================================
+\section{Protocolo Experimental e Validação Estatística}
+% =====================================================================
+
+\subsection{Particionamento}
+
+Os dados foram divididos de forma \textbf{estratificada pelo alvo} em
+treino/validação/teste na proporção $60\%/20\%/20\%$ (semente fixa 42). A
+estratificação preserva a proporção de inadimplentes, essencial com classes
+desbalanceadas. A base é uma fotografia transversal sem data por cliente, de modo que
+um particionamento temporal não se aplica; \TODO{se o grupo souber de agrupamentos
+(clientes repetidos), discutir}. O \textbf{teste permaneceu intocado} durante a
+seleção de modelos e hiperparâmetros e foi aberto uma única vez.
+
+\subsection{Prevenção de vazamento}
+
+\begin{itemize}
+  \item \textbf{Pré-processamento dentro do \emph{Pipeline}.} Imputação, padronização
+  (modelos lineares e SVM) e \emph{one-hot} de \texttt{SEX}, \texttt{EDUCATION} e
+  \texttt{MARRIAGE} (os seis \texttt{PAY\_*} entram como ordinais numéricos) são ajustados \emph{exclusivamente no treino} (inclusive dentro de
+  cada \emph{fold} da validação cruzada) e apenas propagados para validação e teste.
+  \item \textbf{Disponibilidade no momento da previsão.} Todos os atributos
+  (limite, perfil e histórico de pagamentos/faturas dos meses anteriores) são conhecidos
+  antes do desfecho; nenhuma variável derivada do alvo foi usada. O identificador foi removido.
+  \TODO{confirmar que nenhuma coluna foi excluída/mantida por esse motivo além do ID.}
+  \item \textbf{Calibradores} (Platt e isotônica) são ajustados na validação, nunca no teste.
+\end{itemize}
+
+\subsection{Otimização de hiperparâmetros}
+
+Usamos \emph{Random Search} (\texttt{RandomizedSearchCV}, scikit-learn \cite{sklearn}) com validação cruzada
+estratificada de $5$ \emph{folds} \emph{apenas no treino}, critério ROC-AUC e um número de
+configurações por modelo ajustado ao custo computacional (Tabela~\ref{tab:grid}). A escolha entre famílias usa o
+AUC na validação. Os hiperparâmetros críticos buscados estão na Tabela~\ref{tab:grid}.
+
+\begin{table}[H]
+\centering\small
+\caption{Espaço de busca por modelo (Random Search); $n$ = nº de configurações sorteadas.}\label{tab:grid}
+\begin{tabular}{@{}lcp{9.2cm}@{}}
+\toprule
+Modelo & $n$ & Hiperparâmetros e valores \\ \midrule
+Logística $L_2$ / $L_1$ & 12 / 10 & $C\sim$ log-uniforme$[10^{-3},10^{2}]$\\
+CART & 12 & profundidade $\in\{2,3,5,8,12,\text{sem limite}\}$; folha mín.\ $\in\{1,5,20,50,100\}$; critério $\in\{$gini, entropia$\}$; $\alpha_{ccp}\in\{0,10^{-4},10^{-3}\}$\\
+SVM RBF & 6 & $C\in\{0{,}1;1;10\}$; $\gamma\in\{\text{scale};0{,}01;0{,}03\}$\\
+Bagging (CART) & 6 & nº de estimadores $\in\{100,200,400\}$; \texttt{max\_samples}$\in\{0{,}7;0{,}9;1\}$; \texttt{max\_features}$\in\{0{,}5;0{,}8;1\}$; profundidade $\in\{\text{sem limite},8,16\}$\\
+Random Forest & 8 & $M\in\{150,300,600\}$; profundidade $\in\{\text{sem limite},8,16\}$; \texttt{max\_features}$\in\{\sqrt{d},0{,}3;0{,}5\}$; folha mín.\ $\in\{1,5,20\}$\\
+XGBoost & 12 & $M\in\{200,400,800\}$; profundidade $\in\{2,3,4,6\}$; $\eta\sim$ log-unif.$[0{,}01;0{,}3]$; \texttt{subsample}, \texttt{colsample}$\in\{0{,}6\ldots1\}$; \texttt{min\_child\_weight}$\in\{1,5,20\}$; $\lambda\in\{1,5,20\}$\\
+LightGBM & 10 & $M\in\{200,400,800\}$; \texttt{num\_leaves}$\in\{7,15,31\}$; $\eta\sim$ log-unif.$[0{,}01;0{,}3]$; \texttt{min\_child\_samples}$\in\{20,50,100\}$; \texttt{subsample}, \texttt{colsample}$\in\{0{,}6\ldots1\}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A escolha desses hiperparâmetros é justificada pelo seu papel na complexidade do modelo:
+$C$ (intensidade de regularização/margem), profundidade e folha mínima (capacidade da
+árvore), $M$ e \texttt{max\_features} (variância e correlação $\rho$ do bagging) e
+$\eta$ e $M$ (viés e \emph{overfitting} do boosting).
+
+% =====================================================================
+\section{Modelagem, Teste de Ensembles e Decomposição de Erro}
+% =====================================================================
+
+\subsection{Modelos base}\label{sec:base}
+
+Os modelos da Seção 2 e os ensembles foram ajustados no treino com os hiperparâmetros escolhidos por
+validação cruzada (Tabela~\ref{tab:val}; melhores valores na Tabela~\ref{tab:hp}).
+A diferença entre o AUC de treino e o de validação diagnostica
+\emph{overfitting} (lacuna grande) ou \emph{underfitting} (ambos baixos).
+
+\begin{table}[H]
+\centering\small
+\caption{ROC-AUC por modelo: validação cruzada (treino), treino e validação.}\label{tab:val}
+\autotable{validacao}{%
+\begin{tabular}{lrrr}
+\toprule Modelo & AUC (CV) & AUC treino & AUC valid.\\ \midrule
+-- & -- & -- & --\\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Melhores hiperparâmetros encontrados.}\label{tab:hp}
+\autotable{hiperparametros}{%
+\begin{tabular}{lp{10cm}}
+\toprule Modelo & Melhores hiperparâmetros\\ \midrule -- & --\\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figauto{learning_curve}{0.98\textwidth}
+\caption{Curvas de aprendizado (logística L2, CART e modelo campeão): ROC-AUC vs.\ tamanho do treino.}
+\end{figure}
+
+\TODO{Interpretar: que modelos apresentam lacuna treino--validação grande (variância)?
+quais ficam baixos nas duas partições (viés)? a curva de aprendizado ainda sobe com mais
+dados?}
+
+\subsection{Ensembles: teoria}\label{sec:ens}
+
+\textbf{Decomposição viés--variância.} Para a perda quadrática, o erro esperado de um
+estimador $\hat f$ em $\mathbf{x}$ decompõe-se em
+\[
+  \E\big[(Y-\hat f(\mathbf{x}))^2\big]=\underbrace{\sigma^2}_{\text{irredut\'ivel}}
+  +\underbrace{\big(\E[\hat f(\mathbf{x})]-f(\mathbf{x})\big)^2}_{\text{vi\'es}^2}
+  +\underbrace{\Var\big(\hat f(\mathbf{x})\big)}_{\text{vari\^ancia}},
+\]
+em que a esperança é sobre amostras de treino. Modelos simples tendem a viés alto;
+modelos flexíveis e instáveis, a variância alta.
+
+\textbf{Bagging e Random Forest (redução de variância).} Seja $\bar f=\frac1M\sum_{m=1}^M f_m$
+a média de $M$ árvores, cada uma com variância $\sigma_f^2$ e correlação par a par $\rho$:
+\[
+  \Var(\bar f)=\rho\,\sigma_f^2+\frac{1-\rho}{M}\,\sigma_f^2 .
+\]
+Aumentar $M$ reduz apenas o segundo termo; o sorteio de atributos em cada corte reduz
+$\rho$ e, portanto, o primeiro. O viés praticamente não muda. Espera-se ganho quando a
+árvore individual é instável (variância dominante).
+
+\textbf{Gradient Boosting (redução de viés; XGBoost e LightGBM).} O modelo é construído sequencialmente,
+$F_m(\mathbf{x})=F_{m-1}(\mathbf{x})+\eta\,h_m(\mathbf{x})$, com cada árvore $h_m$
+ajustada aos \emph{pseudo-resíduos}
+$r_{im}=-\partial L(y_i,F)/\partial F\big|_{F_{m-1}(\mathbf{x}_i)}$. Para a perda logística,
+$r_{im}=y_i-p_{i}^{(m-1)}$. O XGBoost \cite{chen2016} usa a aproximação de segunda ordem
+$L\approx\sum_i[g_if(\mathbf{x}_i)+\tfrac12h_if(\mathbf{x}_i)^2]+\Omega(f)$, com
+$g_i=p_i-y_i$ e $h_i=p_i(1-p_i)$. É descida de gradiente \emph{no espaço de funções}, com
+efeito principal de redução de viés; $\eta$ pequeno e muitas árvores regularizam.
+
+\textbf{Estimação empírica.} Treinamos cada modelo em $B$ réplicas bootstrap do treino e
+predizemos na validação. Com $\bar p_i$ a média das previsões e $p_{bi}$ a previsão da
+réplica $b$, vale a identidade
+\[
+  \underbrace{\frac1{BN}\sum_{b,i}(p_{bi}-y_i)^2}_{\text{Brier m\'edio}}
+  =\underbrace{\frac1N\sum_i(\bar p_i-y_i)^2}_{\text{vi\'es}^2+\text{ru\'ido}}
+  +\underbrace{\frac1N\sum_i\Var_b(p_{bi})}_{\text{vari\^ancia}} .
+\]
+\textbf{Ressalva:} como $y$ é observado (e não $f(\mathbf{x})$), o primeiro termo mistura
+viés$^2$ e erro irredutível $\sigma^2$, que não se separam; e a variância é aproximada
+por reamostragem do treino, não por novas amostras da população.
+
+\subsection{Ensembles: resultados e mecanismo}
+
+\begin{table}[H]
+\centering\small
+\caption{Decomposição empírica (perda quadrática sobre probabilidades, validação).}\label{tab:bv}
+\autotable{vies_variancia}{%
+\begin{tabular}{lrrr}
+\toprule Modelo & Brier & Viés$^2$ + ruído & Variância\\ \midrule -- & -- & -- & --\\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.31\textwidth}\figauto{sweep_cart_max_depth}{\textwidth}\caption{CART: profundidade}\end{subfigure}
+\begin{subfigure}{0.31\textwidth}\figauto{sweep_random_forest_n_estimators}{\textwidth}\caption{RF: $M$}\end{subfigure}
+\begin{subfigure}{0.31\textwidth}\figauto{sweep_xgboost_n_estimators}{\textwidth}\caption{XGBoost: $M$}\end{subfigure}\\[4pt]
+\begin{subfigure}{0.31\textwidth}\figauto{sweep_xgboost_eta}{\textwidth}\caption{XGBoost: $\eta$}\end{subfigure}
+\caption{Sensibilidade aos hiperparâmetros (AUC treino vs.\ validação).}\label{fig:sweep}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Previsões de H2: ganho de ROC-AUC observado na validação.}
+\autotable{previsoes}{\begin{tabular}{lr}\toprule Compara\c{c}\~ao & Ganho\\\midrule -- & --\\\bottomrule\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Critérios de falseamento (H3), avaliados nos resultados.}
+\autotable{criterios}{\begin{tabular}{p{10cm}c}\toprule Crit\'erio & Refuta?\\\midrule -- & --\\\bottomrule\end{tabular}}
+\end{table}
+
+\TODO{Responder, com os números da Tabela~\ref{tab:bv} e da Figura~\ref{fig:sweep}:
+(i) o Random Forest superou a CART? a variância caiu? isso confirma que a árvore única
+sofria de variância e que o ensemble reduziu $\rho$? (ii) o XGBoost superou os modelos
+base? o viés$^2$+ruído caiu? (iii) se algum ensemble \emph{não} ajudou, por quê
+(ruído amplificado? a logística já está perto do limite de Bayes?). (iv) como a
+sensibilidade a $M$, profundidade e $\eta$ sustenta o mecanismo? (v) confrontar com H1--H3
+da Seção~\ref{sec:hip}: a previsão foi confirmada ou refutada?}
+
+% =====================================================================
+\section{Resultados, Calibração, Teoria de Decisão e Trade-offs}
+% =====================================================================
+
+\subsection{Avaliação no conjunto de teste}
+
+A Tabela~\ref{tab:teste} reúne o desempenho de todos os modelos na partição de teste,
+aberta uma única vez; o intervalo de $95\%$ do AUC vem de $1000$ reamostragens bootstrap
+do teste \cite{efron1993}. A Figura~\ref{fig:roc} mostra as curvas ROC e Precisão--Recall.
+
+\begin{table}[H]
+\centering\small
+\caption{Desempenho no teste (modelo campeão escolhido pelo AUC na validação: \TODO{nome}).}\label{tab:teste}
+\autotable{teste}{%
+\begin{tabular}{lrrrr}
+\toprule Modelo & ROC-AUC & PR-AUC & F1 (0,5) & IC 95\% do AUC\\ \midrule -- & -- & -- & -- & --\\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figauto{roc_pr_teste}{0.95\textwidth}
+\caption{Curvas ROC e Precisão--Recall no teste (campeão, logística e CART).}\label{fig:roc}
+\end{figure}
+
+\TODO{Comentar: a diferença entre o campeão e a logística é maior que a incerteza
+(ICs se sobrepõem?). O campeão na validação também é o melhor no teste?}
+
+\subsection{Calibração de probabilidades}
+
+Um modelo é \emph{calibrado} se, entre os casos com probabilidade prevista $q$, a
+frequência observada de positivos é $\approx q$. Inspecionamos o diagrama de
+confiabilidade \cite{niculescu2005} (Figura~\ref{fig:cal}) e quantificamos pelo escore de Brier
+(Tabela~\ref{tab:cal}). Como o SVM linear não produz probabilidades, e como ensembles de
+árvores/boosting podem ser mal calibrados, aplicamos calibração \emph{a posteriori},
+ajustada na validação: \textbf{Platt} ($p=\sigma(As+B)$ sobre o escore $s$, calibrador
+paramétrico e estável) e \textbf{regressão isotônica} (função monótona qualquer, mais
+flexível e sujeita a \emph{overfitting}).
+
+\begin{figure}[H]
+\centering
+\figauto{calibracao}{0.5\textwidth}
+\caption{Diagrama de confiabilidade no teste.}\label{fig:cal}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Escore de Brier do campeão, com e sem calibração.}\label{tab:cal}
+\autotable{calibracao}{%
+\begin{tabular}{lr}
+\toprule Probabilidade & Brier (teste)\\ \midrule -- & --\\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\TODO{O modelo campeão é bem calibrado? A calibração melhorou o Brier? Em qual regime de
+probabilidade há maior desvio?}
+
+\subsection{Decisão pelo Risco de Bayes}\label{sec:bayes}
+
+Dada a probabilidade (calibrada) $p=\Prob(Y=1\mid\mathbf{x})$, o risco condicional de
+cada ação, com custo nulo para acertos, é
+\[
+  R(\delta=1\mid\mathbf{x})=(1-p)\,\cFP,\qquad R(\delta=0\mid\mathbf{x})=p\,\cFN .
+\]
+A decisão de menor risco prevê $1$ quando $p\,\cFN>(1-p)\,\cFP$, isto é,
+\[
+  \boxed{\;p\;>\;p^{*}=\frac{\cFP}{\cFP+\cFN}\;}
+\]
+Com $\cFP=1$ e $\cFN=5$, $p^{*}=1/6\approx0{,}167$, bem abaixo do limiar ingênuo $0{,}5$
+(que só seria ótimo com custos simétricos). O resultado vale sob probabilidades
+calibradas, daí a importância da subseção anterior. A Tabela~\ref{tab:dec} compara o
+custo esperado por cliente no teste com o limiar $0{,}5$, o limiar de Bayes e um
+limiar escolhido empiricamente na validação.
+
+\begin{table}[H]
+\centering\small
+\caption{Custo esperado por cliente no teste sob diferentes limiares.}\label{tab:dec}
+\autotable{decisao}{%
+\begin{tabular}{lr}
+\toprule Regra de decisão & Custo\\ \midrule -- & --\\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\TODO{Interpretar: quanto o limiar de Bayes reduz o custo em relação a 0,5? o limiar
+empírico concorda com $p^*$? o que acontece se $\cFN/\cFP$ variar (análise de
+sensibilidade opcional)?}
+
+\subsection{Interpretabilidade do modelo campeão}
+
+Para o modelo vencedor (ou o melhor ensemble de árvores, se o campeão não for baseado em
+árvores) comparamos: \textbf{MDI} (redução média de impureza acumulada nas árvores, que
+tende a superestimar atributos contínuos ou de alta cardinalidade \cite{strobl2007}),
+\textbf{MDA} (queda do AUC na validação ao permutar uma coluna, que mede dependência
+fora da amostra \cite{breiman2001}) e os \textbf{coeficientes} em módulo da logística
+$L_2$ (agregados por atributo original).
+
+\begin{table}[H]
+\centering\small
+\caption{Importâncias dos 10 atributos principais (ordenados por MDA).}\label{tab:imp}
+\autotable{importancias}{%
+\begin{tabular}{lrrrr}
+\toprule Atributo & MDI & MDA & $|\beta|$ (log.) & Posto MDI/MDA/coef.\\ \midrule -- & -- & -- & -- & --\\ \bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figauto{importancias_mdi_mda}{0.62\textwidth}
+\caption{MDI vs.\ MDA (normalizados) para os atributos principais.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\figauto{pdp_top2}{0.9\textwidth}
+\caption{Dependência parcial de Friedman \cite{friedman2001} dos dois atributos de maior MDA.}\label{fig:pdp}
+\end{figure}
+
+\TODO{Discutir: MDI e MDA divergem? por quê (alta cardinalidade, colinearidade entre
+\texttt{BILL\_AMT}, atributos correlacionados que dividem importância)? Os PDPs mostram
+relação linear, monotônica ou com quebras de patamar? Os atributos do ensemble concordam
+com os coeficientes $\bb$ da logística? O que as discrepâncias revelam sobre interações
+não-lineares?}
+
+\subsection{Trade-offs práticos}
+
+\begin{table}[H]
+\centering\small
+\caption{Custo computacional: tempo de busca (CV), de \emph{refit} e de inferência.}\label{tab:cc}
+\autotable{custo_computacional}{\begin{tabular}{lrrr}\toprule Modelo & Busca (s) & Refit (s) & Infer.\ (ms/1000)\\\midrule -- & -- & -- & --\\\bottomrule\end{tabular}}
+\end{table}
+
+\TODO{Discutir (i) desempenho preditivo versus interpretabilidade: o ganho do melhor
+ensemble sobre a logística (em AUC e em custo esperado) justifica a perda de
+transparência, especialmente em crédito, onde decisões podem exigir explicação ao cliente?
+(ii) custo computacional (Tabela~\ref{tab:cc}); (iii) manutenção e recalibração em produção.}
+
+% =====================================================================
+\section{Conclusão e Diagnóstico Crítico}
+% =====================================================================
+
+\subsection{Síntese dos achados}
+
+\TODO{Qual modelo foi a melhor solução (desempenho, calibração e custo esperado)? A
+hipótese H1--H3 da Seção~\ref{sec:hip} foi confirmada ou refutada? O que a eventual
+discrepância ensina sobre a natureza dos dados (ruído, não-linearidade, interações)?}
+
+\subsection{Limitações e trabalhos futuros}
+
+\begin{itemize}
+  \item \textbf{Dados:} base de um único banco e país, de um período curto (2005); não há
+  variáveis macroeconômicas, de renda ou de relacionamento, nem informações de clientes
+  recusados (viés de seleção). \TODO{ajustar/acrescentar.}
+  \item \textbf{Alvo e custos:} a razão $\cFN/\cFP$ foi assumida; em produção deve vir de
+  dados financeiros reais. \TODO{ajustar.}
+  \item \textbf{Equidade:} \texttt{SEX}, \texttt{MARRIAGE} e \texttt{AGE} são atributos
+  sensíveis; seu uso em decisões de crédito pode ser restrito legalmente, e não avaliamos
+  disparidades entre grupos.
+  \item \textbf{Trabalhos futuros:} \TODO{p.ex., SVM com \emph{kernel}, redes MLP,
+  otimização bayesiana de hiperparâmetros, validação temporal em dados com data,
+  análise de equidade, \emph{stacking}.}
+\end{itemize}
+
+% =====================================================================
+\appendix
+\section{Reprodutibilidade}
+% =====================================================================
+
+Todo o código está em \TODO{URL do repositório}, gerenciado com \texttt{uv}
+(\texttt{pyproject.toml}, \texttt{uv.lock}, \texttt{.python-version}). Sementes fixas
+(\texttt{seed}$=42$ em \texttt{config.yaml}). Para reproduzir os números e as figuras:
+
+\begin{verbatim}
+uv sync                              # ambiente exato (uv.lock)
+uv run python src/run_eda.py         # EDA e gate de sanidade
+uv run python src/main.py --stage all  # protocolo, modelos, análises e teste -> reports/
+uv run python src/export_latex.py    # tabelas e figuras -> relatorio/
+\end{verbatim}
+
+\section{Declaração de uso de ferramentas de assistência}
+
+\TODO{Redigir/ajustar de forma fiel ao que o grupo de fato fez. Sugestão:} Utilizamos o
+assistente \emph{Claude} (Anthropic) como apoio para (i) estruturar o repositório e o
+esqueleto do código e dos notebooks, (ii) obter explicações de conceitos da disciplina e
+(iii) gerar um esqueleto deste relatório. Os autores executaram os experimentos, revisaram
+e entendem todo o código, redigiram a análise e as hipóteses com base nos próprios
+resultados e assumem a responsabilidade integral pelo conteúdo.
+
+% =====================================================================
+\begin{thebibliography}{99}\small
+
+\bibitem{yeh2009} I-C.~Yeh and C-H.~Lien. The comparisons of data mining techniques for the
+predictive accuracy of probability of default of credit card clients.
+\emph{Expert Systems with Applications}, 36(2):2473--2480, 2009.
+
+\bibitem{prml} C.~M.~Bishop. \emph{Pattern Recognition and Machine Learning}. Springer, 2006.
+
+\bibitem{dlfc} C.~M.~Bishop and H.~Bishop. \emph{Deep Learning: Foundations and Concepts}. Springer, 2024.
+
+\bibitem{esl} T.~Hastie, R.~Tibshirani and J.~Friedman. \emph{The Elements of Statistical Learning}, 2nd ed. Springer, 2009.
+
+\bibitem{breiman2001} L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+
+\bibitem{friedman2001} J.~H.~Friedman. Greedy function approximation: a gradient boosting machine.
+\emph{Annals of Statistics}, 29(5):1189--1232, 2001.
+
+\bibitem{chen2016} T.~Chen and C.~Guestrin. XGBoost: a scalable tree boosting system. In \emph{KDD}, pages 785--794, 2016.
+
+\bibitem{platt1999} J.~Platt. Probabilistic outputs for support vector machines and comparisons to
+regularized likelihood methods. In \emph{Advances in Large Margin Classifiers}, pages 61--74. MIT Press, 1999.
+
+\bibitem{niculescu2005} A.~Niculescu-Mizil and R.~Caruana. Predicting good probabilities with supervised learning. In \emph{ICML}, pages 625--632, 2005.
+
+\bibitem{strobl2007} C.~Strobl, A.-L.~Boulesteix, A.~Zeileis and T.~Hothorn. Bias in random forest
+variable importance measures: illustrations, sources and a solution. \emph{BMC Bioinformatics}, 8:25, 2007.
+
+\bibitem{efron1993} B.~Efron and R.~Tibshirani. \emph{An Introduction to the Bootstrap}. Chapman \& Hall, 1993.
+
+\bibitem{sklearn} F.~Pedregosa et al. Scikit-learn: machine learning in Python. \emph{JMLR}, 12:2825--2830, 2011.
+
+\end{thebibliography}
+
+\end{document}

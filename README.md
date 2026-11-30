@@ -26,8 +26,8 @@ uv sync
 
 # 2. Colocar a base em data/raw/ (ver data/README.md) e ajustar config.yaml
 
-# 3. Executar o pipeline principal
-uv run python src/main.py
+# 3. Validar o protocolo experimental (split salvo + anti-vazamento)
+uv run python src/main.py --stage protocol
 
 # 4.  Rodar a EDA e o gate de sanidade
 uv run python src/run_eda.py
@@ -42,8 +42,8 @@ Todas as seeds vêm de `config.yaml` (`seed: 42`).
 ## Checklist do trabalho
 
 - [x] Gate de sanidade: N ≥ 1000, d ≥ 8, baseline linear ≤ 0,92
-- [ ] Hipóteses registradas em `docs/hipoteses.md` antes dos ensembles
-- [ ] Split sem vazamento (pré-processamento dentro do `Pipeline`)
+- [x] Hipóteses registradas em `docs/hipoteses.md` antes dos ensembles
+- [x] Split sem vazamento (pré-processamento dentro do `Pipeline`)
 - [ ] ≥ 3 famílias de modelos + Bagging/RF + Boosting
 - [ ] Decomposição viés-variância e sensibilidade (M, profundidade, η)
 - [ ] Teste avaliado uma única vez; bootstrap; ROC/PR

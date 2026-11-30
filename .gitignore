@@ -22,3 +22,7 @@ relatorio/*.blg
 # notebooks: versionar apenas a pasta notebooks/ (gate de sanidade)
 *.ipynb
 !notebooks/*.ipynb
+
+# artefatos de modelo e predições (reproduzíveis; não versionar binários)
+reports/models/
+reports/predictions/

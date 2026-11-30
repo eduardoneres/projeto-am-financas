@@ -1,0 +1,272 @@
+{
+  "seed": 42,
+  "data": {
+    "n": 30000,
+    "d": 23,
+    "target": "default.payment.next.month",
+    "positive_rate": 0.2212
+  },
+  "split": [
+    {
+      "split": "train",
+      "n": 18000,
+      "positives": 3982,
+      "negatives": 14018,
+      "positive_rate": 0.2212222222222222,
+      "ci_low": 0.21521831651567744,
+      "ci_high": 0.22734509728374183
+    },
+    {
+      "split": "val",
+      "n": 6000,
+      "positives": 1327,
+      "negatives": 4673,
+      "positive_rate": 0.22116666666666668,
+      "ci_low": 0.21084515348505306,
+      "ci_high": 0.23184500676167963
+    },
+    {
+      "split": "test",
+      "n": 6000,
+      "positives": 1327,
+      "negatives": 4673,
+      "positive_rate": 0.22116666666666668,
+      "ci_low": 0.21084515348505306,
+      "ci_high": 0.23184500676167963
+    }
+  ],
+  "cv": {
+    "n_splits": 5,
+    "shuffle": true,
+    "scoring": "roc_auc"
+  },
+  "search": {
+    "method": "RandomizedSearchCV",
+    "n_iter_fast": {
+      "logreg_l2": 12,
+      "logreg_l1": 10,
+      "cart": 12,
+      "svm_rbf": 6,
+      "bagging_cart": 6,
+      "random_forest": 8,
+      "xgboost": 12,
+      "lightgbm": 10
+    },
+    "n_iter_quick": {
+      "logreg_l2": 2,
+      "logreg_l1": 2,
+      "cart": 2,
+      "svm_rbf": 2,
+      "bagging_cart": 2,
+      "random_forest": 2,
+      "xgboost": 2,
+      "lightgbm": 2
+    },
+    "param_names": {
+      "logreg_l2": [
+        "model__C"
+      ],
+      "logreg_l1": [
+        "model__C"
+      ],
+      "cart": [
+        "model__ccp_alpha",
+        "model__criterion",
+        "model__max_depth",
+        "model__min_samples_leaf"
+      ],
+      "svm_rbf": [
+        "model__C",
+        "model__gamma"
+      ],
+      "bagging_cart": [
+        "model__estimator__max_depth",
+        "model__max_features",
+        "model__max_samples",
+        "model__n_estimators"
+      ],
+      "random_forest": [
+        "model__max_depth",
+        "model__max_features",
+        "model__min_samples_leaf",
+        "model__n_estimators"
+      ],
+      "xgboost": [
+        "model__colsample_bytree",
+        "model__learning_rate",
+        "model__max_depth",
+        "model__min_child_weight",
+        "model__n_estimators",
+        "model__reg_lambda",
+        "model__subsample"
+      ],
+      "lightgbm": [
+        "model__colsample_bytree",
+        "model__learning_rate",
+        "model__min_child_samples",
+        "model__n_estimators",
+        "model__num_leaves",
+        "model__subsample"
+      ]
+    }
+  },
+  "encoding": {
+    "n_features_in": 23,
+    "n_features_out": 30,
+    "feature_names_out": [
+      "num__LIMIT_BAL",
+      "num__AGE",
+      "num__BILL_AMT1",
+      "num__BILL_AMT2",
+      "num__BILL_AMT3",
+      "num__BILL_AMT4",
+      "num__BILL_AMT5",
+      "num__BILL_AMT6",
+      "num__PAY_AMT1",
+      "num__PAY_AMT2",
+      "num__PAY_AMT3",
+      "num__PAY_AMT4",
+      "num__PAY_AMT5",
+      "num__PAY_AMT6",
+      "ord__PAY_0",
+      "ord__PAY_2",
+      "ord__PAY_3",
+      "ord__PAY_4",
+      "ord__PAY_5",
+      "ord__PAY_6",
+      "nom__SEX_1",
+      "nom__SEX_2",
+      "nom__EDUCATION_1",
+      "nom__EDUCATION_2",
+      "nom__EDUCATION_3",
+      "nom__EDUCATION_outros",
+      "nom__MARRIAGE_1",
+      "nom__MARRIAGE_2",
+      "nom__MARRIAGE_3",
+      "nom__MARRIAGE_outros"
+    ],
+    "onehot_categories": {
+      "SEX": [
+        "1",
+        "2"
+      ],
+      "EDUCATION": [
+        "1",
+        "2",
+        "3",
+        "outros"
+      ],
+      "MARRIAGE": [
+        "1",
+        "2",
+        "3",
+        "outros"
+      ]
+    }
+  },
+  "leakage_audit": {
+    "passed": true,
+    "checks": {
+      "features_sem_id": true,
+      "features_sem_alvo": true,
+      "d_informativo_23": true,
+      "mesmas_colunas_treino_val": true,
+      "sem_nan_no_transform": true,
+      "dimensao_preservada": true,
+      "scaler_ajustado_no_treino": true,
+      "onehot_ajustado_no_treino": true,
+      "dimensao_esperada": true,
+      "nomes_de_colunas_unicos": true
+    },
+    "n_features_in": 23,
+    "n_features_out": 30,
+    "feature_names_out": [
+      "num__LIMIT_BAL",
+      "num__AGE",
+      "num__BILL_AMT1",
+      "num__BILL_AMT2",
+      "num__BILL_AMT3",
+      "num__BILL_AMT4",
+      "num__BILL_AMT5",
+      "num__BILL_AMT6",
+      "num__PAY_AMT1",
+      "num__PAY_AMT2",
+      "num__PAY_AMT3",
+      "num__PAY_AMT4",
+      "num__PAY_AMT5",
+      "num__PAY_AMT6",
+      "ord__PAY_0",
+      "ord__PAY_2",
+      "ord__PAY_3",
+      "ord__PAY_4",
+      "ord__PAY_5",
+      "ord__PAY_6",
+      "nom__SEX_1",
+      "nom__SEX_2",
+      "nom__EDUCATION_1",
+      "nom__EDUCATION_2",
+      "nom__EDUCATION_3",
+      "nom__EDUCATION_outros",
+      "nom__MARRIAGE_1",
+      "nom__MARRIAGE_2",
+      "nom__MARRIAGE_3",
+      "nom__MARRIAGE_outros"
+    ],
+    "numeric": [
+      "LIMIT_BAL",
+      "AGE",
+      "BILL_AMT1",
+      "BILL_AMT2",
+      "BILL_AMT3",
+      "BILL_AMT4",
+      "BILL_AMT5",
+      "BILL_AMT6",
+      "PAY_AMT1",
+      "PAY_AMT2",
+      "PAY_AMT3",
+      "PAY_AMT4",
+      "PAY_AMT5",
+      "PAY_AMT6"
+    ],
+    "ordinal": [
+      "PAY_0",
+      "PAY_2",
+      "PAY_3",
+      "PAY_4",
+      "PAY_5",
+      "PAY_6"
+    ],
+    "nominal": [
+      "SEX",
+      "EDUCATION",
+      "MARRIAGE"
+    ],
+    "onehot_categories": {
+      "SEX": [
+        "1",
+        "2"
+      ],
+      "EDUCATION": [
+        "1",
+        "2",
+        "3",
+        "outros"
+      ],
+      "MARRIAGE": [
+        "1",
+        "2",
+        "3",
+        "outros"
+      ]
+    },
+    "diagnostics": {
+      "scaler_mean_max_abs_diff_train_vs_trainval": {
+        "num": 481.29363888888474,
+        "ord": 0.005166666666666653
+      },
+      "train_positive_rate": 0.2212222222222222,
+      "val_positive_rate": 0.22116666666666668
+    }
+  },
+  "test_policy": "O teste é carregado apenas para metadados (N e taxa do alvo); não é transformado nem usado em decisões de modelagem."
+}

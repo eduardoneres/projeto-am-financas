@@ -1,10 +1,16 @@
 """Carga, sanidade e particionamento dos dados (sem vazamento)."""
+from __future__ import annotations
+
+import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from projeto.config import ROOT
+
+SPLIT_PATH = ROOT / "reports" / "tables" / "split_indices.json"
 
 
 def load_raw(cfg: dict) -> pd.DataFrame:
@@ -57,3 +63,101 @@ def split_data(df: pd.DataFrame, cfg: dict):
         trainval, test_size=rel_val, stratify=strat_tv, random_state=seed
     )
     return train, val, test
+
+
+def _validate_split_indices(indices: dict[str, list[int]], n_rows: int) -> None:
+    """Garante que os índices são posicionais, disjuntos e cobrem a base."""
+    arrays: dict[str, np.ndarray] = {}
+    for name, values in indices.items():
+        arr = np.asarray(values)
+        if arr.ndim != 1:
+            raise ValueError(f"Índices de {name} devem ser unidimensionais.")
+        if not np.issubdtype(arr.dtype, np.integer):
+            raise ValueError(f"Índices de {name} devem ser inteiros.")
+        if arr.size == 0:
+            raise ValueError(f"Índices de {name} estão vazios.")
+        if arr.min() < 0 or arr.max() >= n_rows:
+            raise ValueError(f"Índices de {name} fora do intervalo [0, {n_rows}).")
+        if np.unique(arr).size != arr.size:
+            raise ValueError(f"Índices de {name} contêm duplicatas.")
+        arrays[name] = arr
+
+    union = np.concatenate(list(arrays.values()))
+    if np.unique(union).size != union.size:
+        raise ValueError("Os conjuntos de treino/validação/teste se sobrepõem.")
+    if union.size != n_rows:
+        raise ValueError(f"Os splits cobrem {union.size} linhas, mas a base tem {n_rows}.")
+
+
+def load_splits(
+    df: pd.DataFrame,
+    cfg: dict,
+    path: str | Path | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Carrega o split salvo na Fase 1, preservando a ordem dos índices.
+
+    Reutilizar os índices salvos garante que todas as fases seguintes trabalhem
+    exatamente sobre as mesmas partições. O teste continua intocado: esta
+    função apenas o separa.
+    """
+    path = Path(path) if path is not None else SPLIT_PATH
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Split não encontrado em {path}. Rode `uv run python src/run_eda.py`."
+        )
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    missing = [key for key in ("train", "val", "test") if key not in payload]
+    if missing:
+        raise ValueError(f"Chaves ausentes no arquivo de split: {missing}")
+
+    indices = {key: list(payload[key]) for key in ("train", "val", "test")}
+    _validate_split_indices(indices, len(df))
+    for key, n_key in (("train", "n_train"), ("val", "n_val"), ("test", "n_test")):
+        if n_key in payload and payload[n_key] != len(indices[key]):
+            raise ValueError(
+                f"{n_key}={payload[n_key]} não confere com {len(indices[key])} índices."
+            )
+
+    train = df.iloc[indices["train"]].copy()
+    val = df.iloc[indices["val"]].copy()
+    test = df.iloc[indices["test"]].copy()
+    return train, val, test
+
+
+def wilson_ci(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Intervalo de confiança de Wilson para uma proporção."""
+    if n == 0:
+        return (float("nan"), float("nan"))
+    p = k / n
+    denom = 1.0 + z**2 / n
+    center = (p + z**2 / (2.0 * n)) / denom
+    half = z * np.sqrt(p * (1.0 - p) / n + z**2 / (4.0 * n**2)) / denom
+    return (max(0.0, center - half), min(1.0, center + half))
+
+
+def split_summary(
+    train: pd.DataFrame,
+    val: pd.DataFrame,
+    test: pd.DataFrame,
+    target: str,
+) -> pd.DataFrame:
+    """Resumo por partição: N, positivos, taxa e IC95% de Wilson."""
+    rows = []
+    for name, part in (("train", train), ("val", val), ("test", test)):
+        n = len(part)
+        positives = int(part[target].sum())
+        rate = positives / n if n else float("nan")
+        low, high = wilson_ci(positives, n)
+        rows.append(
+            {
+                "split": name,
+                "n": n,
+                "positives": positives,
+                "negatives": n - positives,
+                "positive_rate": rate,
+                "ci_low": low,
+                "ci_high": high,
+            }
+        )
+    return pd.DataFrame(rows)

@@ -1,0 +1,14 @@
+\begin{tabular}{lp{10cm}}
+\toprule
+Modelo & Melhores hiperparâmetros \\
+\midrule
+Logística L2 & \texttt{C=0.9847} \\
+Logística L1 & \texttt{C=3.47} \\
+CART & \texttt{min\_samples\_leaf=100, max\_depth=12, criterion=gini, ccp\_alpha=0} \\
+SVM RBF & \texttt{gamma=0.01, C=0.1} \\
+Bagging (CART) & \texttt{n\_estimators=100, max\_samples=0.9, max\_features=0.5, estimator\_\_max\_depth=8} \\
+Random Forest & \texttt{n\_estimators=300, min\_samples\_leaf=20, max\_features=0.3, max\_depth=16} \\
+XGBoost & \texttt{colsample\_bytree=1, learning\_rate=0.05879, max\_depth=3, min\_child\_weight=1, n\_estimators=200, reg\_lambda=5, subsample=1} \\
+LightGBM & \texttt{colsample\_bytree=1, learning\_rate=0.01073, min\_child\_samples=50, n\_estimators=400, num\_leaves=15, subsample=0.9} \\
+\bottomrule
+\end{tabular}

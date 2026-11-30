@@ -63,15 +63,75 @@ def sweep(est, param, values, Xtr, ytr, Xva, yva) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def plot_sweep(df, param, title, name):
-    fig, ax = plt.subplots(figsize=(5, 3.5))
-    x = df[param].astype(str)
-    ax.plot(x, df["auc_treino"], "o-", label="treino")
-    ax.plot(x, df["auc_val"], "s-", label="validação")
-    ax.set(xlabel=param.split("__")[-1], ylabel="ROC-AUC", title=title)
-    ax.legend()
-    save_fig(fig, name)
+def plot_sweep(df, param, title, filename):
 
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    # Verifica se todos os valores podem ser interpretados como números
+    x_numeric = pd.to_numeric(df[param], errors="coerce")
+
+    if x_numeric.notna().all():
+
+        # Parâmetro numérico
+        order = x_numeric.argsort()
+
+        plot_df = df.iloc[order]
+        x = x_numeric.iloc[order]
+
+        ax.plot(
+            x,
+            plot_df["auc_treino"],
+            "o-",
+            label="treino"
+        )
+
+        ax.plot(
+            x,
+            plot_df["auc_val"],
+            "o-",
+            label="validação"
+        )
+
+    else:
+
+        # Parâmetro categórico ou com valores None
+        labels = [
+            "None" if pd.isna(v) else str(v)
+            for v in df[param]
+        ]
+
+        x = list(range(len(df)))
+
+        ax.plot(
+            x,
+            df["auc_treino"],
+            "o-",
+            label="treino"
+        )
+
+        ax.plot(
+            x,
+            df["auc_val"],
+            "o-",
+            label="validação"
+        )
+
+        ax.set_xticks(x)
+        ax.set_xticklabels(labels, rotation=30)
+
+    ax.set_title(title)
+    ax.set_xlabel(param)
+    ax.set_ylabel("ROC-AUC")
+    ax.legend()
+    ax.grid(alpha=0.3)
+
+    fig.tight_layout()
+
+    output = ROOT / "reports" / "figures" / filename
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    fig.savefig(output, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 def plot_learning_curves(ests: dict, Xtr, ytr, seed, cv, quick):
     fig, axs = plt.subplots(1, len(ests), figsize=(4.4 * len(ests), 3.6), squeeze=False)
@@ -99,10 +159,10 @@ def check_hypotheses(val: pd.DataFrame, sweeps: dict) -> dict:
     out: dict = {"nota": "Valores na VALIDAÇÃO. 'refuta' indica que o critério de falseamento ocorreu."}
     if "random_forest" in auc.index and boost:
         d = float(auc["random_forest"] - auc[boost].max())
-        out["criterio1_RF_supera_boosting_em_mais_de_0.01"] = {"diferenca_RF_menos_boosting": d, "refuta": d > 0.01}
+        out["criterio1_RF_supera_boosting_em_mais_de_0.01"] = {"diferenca_RF_menos_boosting": d, "refuta": bool(d > 0.01)}
     if ens and lin:
         d = float(auc[ens].max() - auc[lin].max())
-        out["criterio2_nenhum_ensemble_supera_logistica_em_0.01"] = {"melhor_ensemble_menos_logistica": d, "refuta": d <= 0.01}
+        out["criterio2_nenhum_ensemble_supera_logistica_em_0.01"] = {"melhor_ensemble_menos_logistica": d, "refuta": bool(d <= 0.01)}
     xs, rs = sweeps.get("xgboost_n_estimators"), sweeps.get("random_forest_n_estimators")
     if xs is not None and rs is not None and len(xs) > 2 and len(rs) > 1:
         peak = int(np.argmax(xs["auc_val"].to_numpy()))
@@ -113,7 +173,7 @@ def check_hypotheses(val: pd.DataFrame, sweeps: dict) -> dict:
             "RF_continua_melhorando": rf_up, "refuta": bool(peak < len(xs) - 1 and drop > 0.005 and rf_up)}
     if "random_forest" in val.index and "cart" in val.index:
         g_rf, g_cart = float(val.loc["random_forest", "lacuna"]), float(val.loc["cart", "lacuna"])
-        out["criterio4_gap_RF_nao_menor_que_CART"] = {"gap_RF": g_rf, "gap_CART": g_cart, "refuta": g_rf >= g_cart}
+        out["criterio4_gap_RF_nao_menor_que_CART"] = {"gap_RF": g_rf, "gap_CART": g_cart, "refuta": bool(g_rf >= g_cart)}
     # previsões numéricas registradas
     pred = {}
     if boost and lin:

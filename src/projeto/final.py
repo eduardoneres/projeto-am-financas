@@ -18,14 +18,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.inspection import PartialDependenceDisplay, permutation_importance
-from sklearn.metrics import (
-    PrecisionRecallDisplay,
-    RocCurveDisplay,
-    accuracy_score,
-    average_precision_score,
-    f1_score,
-    roc_auc_score,
-)
+from sklearn.metrics import (PrecisionRecallDisplay, RocCurveDisplay,
+                             accuracy_score, average_precision_score, f1_score,
+                             roc_auc_score)
 
 from projeto import evaluation as ev
 from projeto.analysis import save_fig
@@ -66,6 +61,10 @@ def run_final(cfg: dict, quick: bool = False, force: bool = False) -> None:
     nominal = list(cfg["data"]["nominal_cols"])
     _, (Xva, yva) = load_train_val(cfg)
     Xte, yte = load_test(cfg)  # <- único ponto do pipeline que usa o teste
+    # O teste já foi lido: registra agora, não só no fim, para que uma falha no meio
+    # da execução também bloqueie uma nova abertura sem --force.
+    FLAG.write_text(json.dumps({"aberto_em": datetime.now().isoformat(timespec="seconds"),
+                                "force": force, "concluido": False}, indent=2), encoding="utf-8")
     fitted = load_fitted()
     val = pd.read_csv(TAB / "validacao.csv", index_col=0)
     info = json.loads((TAB / "campeao.json").read_text())
@@ -158,7 +157,7 @@ def run_final(cfg: dict, quick: bool = False, force: bool = False) -> None:
     if "ganho_custo_campeao_vs_logreg" in dec:
         g = dec["ganho_custo_campeao_vs_logreg"]
         chk["criterio5_ganho_some_apos_calibracao_e_limiar"] = {
-            "ganho_de_custo_campeao_vs_logreg_no_teste": g, "refuta": g <= 0}
+            "ganho_de_custo_campeao_vs_logreg_no_teste": g, "refuta": bool(g <= 0)}
         chk_path.write_text(json.dumps(chk, indent=2, ensure_ascii=False, default=str),
                             encoding="utf-8")
 
@@ -176,13 +175,17 @@ def run_final(cfg: dict, quick: bool = False, force: bool = False) -> None:
     ax.set(xlabel="importância normalizada", title=f"MDI vs MDA ({tree_name})")
     save_fig(fig, "importancias_mdi_mda.png")
     top2 = [f for f in imp.index if f not in nominal][:2]
-    Xs = Xva.sample(min(4000, len(Xva)), random_state=seed)
+
+    Xs = Xva.sample(min(4000, len(Xva)), random_state=seed).copy()
+    Xs = Xs.astype({c: "float64" for c in Xs.select_dtypes(include="number").columns})
+    
     fig, ax = plt.subplots(1, 2, figsize=(10, 3.5))
     PartialDependenceDisplay.from_estimator(tree, Xs, top2, ax=ax, grid_resolution=20)
     save_fig(fig, "pdp_top2.png")
     print(f"Interpretabilidade com {tree_name}; top-2 (MDA): {top2}")
     print(imp.round(4).head(10))
 
-    FLAG.write_text(json.dumps({"aberto_em": datetime.now().isoformat(timespec="seconds"),
-                                "campeao": champ, "force": force}, indent=2), encoding="utf-8")
+    aberto = json.loads(FLAG.read_text(encoding="utf-8"))
+    aberto.update({"campeao": champ, "concluido": True})
+    FLAG.write_text(json.dumps(aberto, indent=2), encoding="utf-8")
     print(f"Teste aberto e registrado em {FLAG.name}.")

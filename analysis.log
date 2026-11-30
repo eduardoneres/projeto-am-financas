@@ -1,0 +1,46 @@
+nohup: ignoring input
+viés-variância: logreg_l2 ...
+viés-variância: cart ...
+viés-variância: bagging_cart ...
+viés-variância: random_forest ...
+viés-variância: xgboost ...
+viés-variância: lightgbm ...
+                brier  vies2_mais_ruido  variancia
+modelo                                            
+logreg_l2      0.1454            0.1452     0.0003
+cart           0.1435            0.1349     0.0086
+bagging_cart   0.1363            0.1357     0.0007
+random_forest  0.1346            0.1334     0.0012
+xgboost        0.1352            0.1342     0.0010
+lightgbm       0.1349            0.1341     0.0008
+sensibilidade: cart max_depth ...
+sensibilidade: random_forest n_estimators ...
+sensibilidade: xgboost n_estimators ...
+sensibilidade: xgboost learning_rate ...
+{
+  "nota": "Valores na VALIDAÇÃO. 'refuta' indica que o critério de falseamento ocorreu.",
+  "criterio1_RF_supera_boosting_em_mais_de_0.01": {
+    "diferenca_RF_menos_boosting": 0.0044053680404562146,
+    "refuta": false
+  },
+  "criterio2_nenhum_ensemble_supera_logistica_em_0.01": {
+    "melhor_ensemble_menos_logistica": 0.0614669627230523,
+    "refuta": false
+  },
+  "criterio3_boosting_pico_precoce_e_degrada": {
+    "n_estimators_no_pico_xgb": "800",
+    "queda_apos_pico": 0.0,
+    "RF_continua_melhorando": true,
+    "refuta": false
+  },
+  "criterio4_gap_RF_nao_menor_que_CART": {
+    "gap_RF": 0.10163838405453562,
+    "gap_CART": 0.04361293364826557,
+    "refuta": true
+  },
+  "previsoes_observadas_ganho_ROC_AUC": {
+    "boosting_vs_logistica (previsto 0,03-0,06)": 0.057061594682596084,
+    "boosting_vs_RF (previsto 0,01-0,03)": -0.0044053680404562146,
+    "RF_vs_CART (previsto 0,03-0,06)": 0.02088856908750114
+  }
+}

@@ -1,0 +1,11 @@
+\begin{tabular}{p{10cm}c}
+\toprule
+Crit\'erio de falseamento & Ocorreu (refuta)? \\
+\midrule
+RF supera o boosting em mais de 0,01 de AUC & N\~ao \\
+Nenhum ensemble supera a logística em mais de 0,01 & N\~ao \\
+Boosting atinge pico com poucas árvores e degrada, enquanto o RF melhora & N\~ao \\
+Lacuna treino--validação do RF não é menor que a da CART & Sim \\
+Ganho some após calibração e limiar de Bayes (custo) & N\~ao \\
+\bottomrule
+\end{tabular}

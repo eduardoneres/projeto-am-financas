@@ -1,0 +1,5 @@
+{
+  "campeao": "random_forest",
+  "auc_val": 0.7873202064611097,
+  "melhor_ensemble": "random_forest"
+}

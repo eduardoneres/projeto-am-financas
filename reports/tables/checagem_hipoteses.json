@@ -1,0 +1,31 @@
+{
+  "nota": "Valores na VALIDAÇÃO. 'refuta' indica que o critério de falseamento ocorreu.",
+  "criterio1_RF_supera_boosting_em_mais_de_0.01": {
+    "diferenca_RF_menos_boosting": 0.0044053680404562146,
+    "refuta": false
+  },
+  "criterio2_nenhum_ensemble_supera_logistica_em_0.01": {
+    "melhor_ensemble_menos_logistica": 0.0614669627230523,
+    "refuta": false
+  },
+  "criterio3_boosting_pico_precoce_e_degrada": {
+    "n_estimators_no_pico_xgb": "800",
+    "queda_apos_pico": 0.0,
+    "RF_continua_melhorando": true,
+    "refuta": false
+  },
+  "criterio4_gap_RF_nao_menor_que_CART": {
+    "gap_RF": 0.10163838405453562,
+    "gap_CART": 0.04361293364826557,
+    "refuta": true
+  },
+  "previsoes_observadas_ganho_ROC_AUC": {
+    "boosting_vs_logistica (previsto 0,03-0,06)": 0.057061594682596084,
+    "boosting_vs_RF (previsto 0,01-0,03)": -0.0044053680404562146,
+    "RF_vs_CART (previsto 0,03-0,06)": 0.02088856908750114
+  },
+  "criterio5_ganho_some_apos_calibracao_e_limiar": {
+    "ganho_de_custo_campeao_vs_logreg_no_teste": 0.13483333333333336,
+    "refuta": false
+  }
+}
